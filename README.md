@@ -4,7 +4,7 @@
 **Correo:** medalid.chaparro@vallegrande.edu.pe  
 **Curso:** OAS – Orquestadores y Automatización de Software  
 **Región AWS:** `us-east-1`  
-**Enlace al video demostrativo (6–8 min):** _[Pegar enlace de YouTube no listado o Google Drive aquí]_
+**Enlace al video demostrativo (6–8 min):** https://youtu.be/gGGgwwsHXL4
 
 ---
 
