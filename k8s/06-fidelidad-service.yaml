@@ -1,0 +1,112 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fidelidad-service
+  namespace: velvet-matcha
+  labels:
+    app: fidelidad-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fidelidad-service
+  template:
+    metadata:
+      labels:
+        app: fidelidad-service
+    spec:
+      serviceAccountName: fidelidad-service-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+      containers:
+        - name: fidelidad-service
+          image: "${ECR_FIDELIDAD_REPO}:v1.0.0"
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 3003
+          env:
+            - name: PORT
+              value: "3003"
+            - name: APP_VERSION
+              value: "v1.0.0"
+            - name: AWS_REGION
+              valueFrom:
+                configMapKeyRef:
+                  name: velvet-matcha-config
+                  key: AWS_REGION
+            - name: DB_SSL
+              valueFrom:
+                configMapKeyRef:
+                  name: velvet-matcha-config
+                  key: DB_SSL
+            - name: SQS_QUEUE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: velvet-matcha-config
+                  key: SQS_QUEUE_URL
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: rds-credentials
+                  key: host
+            - name: DB_PORT
+              valueFrom:
+                secretKeyRef:
+                  name: rds-credentials
+                  key: port
+            - name: DB_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: rds-credentials
+                  key: dbname
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: rds-credentials
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: rds-credentials
+                  key: password
+          resources:
+            requests:
+              cpu: "80m"
+              memory: "96Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 8
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fidelidad-service
+  namespace: velvet-matcha
+spec:
+  type: ClusterIP
+  selector:
+    app: fidelidad-service
+  ports:
+    - port: 3003
+      targetPort: 3003
+      protocol: TCP

@@ -1,0 +1,48 @@
+name: Fase 4 - Build y Push de los 3 Microservicios a ECR (OIDC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Etiqueta de version para las 3 imagenes en ECR"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [menu-service, ordenes-service, fidelidad-service]
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Autenticar con AWS via OIDC (sin Access Keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITHUB_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Iniciar sesion en Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir y subir imagen multi-stage a ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          IMAGE_URI="${ECR_REGISTRY}/velvet-matcha/${{ matrix.service }}:${IMAGE_TAG}"
+          echo "Construyendo ${IMAGE_URI}..."
+          docker build -t "${IMAGE_URI}" "./services/${{ matrix.service }}"
+          docker push "${IMAGE_URI}"
+          echo "Publicada: ${IMAGE_URI}"

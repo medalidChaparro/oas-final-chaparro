@@ -1,0 +1,59 @@
+name: Fase 5 - CI/CD Automatico menu-service (OIDC -> ECR -> EKS)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/menu-service/**"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: velvet-matcha-eks
+  K8S_NAMESPACE: velvet-matcha
+  SERVICE_NAME: menu-service
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Autenticar con AWS via OIDC (sin llaves estaticas)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_GITHUB_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login en Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir y subir nueva version a ECR
+        id: build
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          SHORT_SHA=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          NEW_TAG="v1.0.${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          IMAGE_URI="${ECR_REGISTRY}/velvet-matcha/${SERVICE_NAME}:${NEW_TAG}"
+          docker build -t "${IMAGE_URI}" "./services/${SERVICE_NAME}"
+          docker push "${IMAGE_URI}"
+          echo "tag=${NEW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "image=${IMAGE_URI}" >> "$GITHUB_OUTPUT"
+
+      - name: Configurar kubeconfig de Amazon EKS
+        run: |
+          aws eks update-kubeconfig --region "${AWS_REGION}" --name "${EKS_CLUSTER_NAME}"
+
+      - name: Desplegar nueva version en EKS y esperar rollout
+        run: |
+          kubectl set image "deployment/${SERVICE_NAME}" "${SERVICE_NAME}=${{ steps.build.outputs.image }}" -n "${K8S_NAMESPACE}"
+          kubectl set env "deployment/${SERVICE_NAME}" "APP_VERSION=${{ steps.build.outputs.tag }}" -n "${K8S_NAMESPACE}"
+          kubectl rollout status "deployment/${SERVICE_NAME}" -n "${K8S_NAMESPACE}" --timeout=180s
+          kubectl get pods -n "${K8S_NAMESPACE}" -l "app=${SERVICE_NAME}" -o wide

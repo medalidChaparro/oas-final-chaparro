@@ -1,0 +1,27 @@
+# Terraform (NUNCA subir estado ni secretos!)
+**/.terraform/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
+# Node.js
+node_modules/
+npm-debug.log*
+.env
+.env.*
+
+# AWS / Credenciales
+.aws/
+*.pem
+*.key
+credentials
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

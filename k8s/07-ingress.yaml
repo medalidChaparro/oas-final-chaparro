@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: velvet-matcha-ingress
+  namespace: velvet-matcha
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /health
+    alb.ingress.kubernetes.io/healthcheck-interval-seconds: "15"
+    alb.ingress.kubernetes.io/healthy-threshold-count: "2"
+    alb.ingress.kubernetes.io/tags: Proyecto=AP10,Alumno=chaparro-medalid,Negocio=Velvet-Matcha
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /api/menu
+            pathType: Prefix
+            backend:
+              service:
+                name: menu-service
+                port:
+                  number: 3001
+          - path: /api/ordenes
+            pathType: Prefix
+            backend:
+              service:
+                name: ordenes-service
+                port:
+                  number: 3002
+          - path: /api/fidelidad
+            pathType: Prefix
+            backend:
+              service:
+                name: fidelidad-service
+                port:
+                  number: 3003

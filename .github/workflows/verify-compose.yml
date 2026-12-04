@@ -1,0 +1,60 @@
+name: Fase 2 - Verificar Docker Compose E2E
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Construir y levantar stack con Docker Compose
+        run: |
+          docker compose up -d --build
+          sleep 15
+
+      - name: Evidencia docker compose ps
+        run: docker compose ps
+
+      - name: Verificar que los contenedores corren sin usuario root
+        run: |
+          echo "menu-service user: $(docker exec velvet-menu-service id)"
+          echo "ordenes-service user: $(docker exec velvet-ordenes-service id)"
+          echo "fidelidad-service user: $(docker exec velvet-fidelidad-service id)"
+
+      - name: Probar casos de uso end-to-end (CU-01 a CU-05)
+        run: |
+          set -e
+          echo "=== CU-01: Consultar carta ==="
+          curl -fsS http://localhost:8080/api/menu | jq '{version, count, first: .items[0].nombre}'
+
+          echo "=== CU-02: Agregar producto ==="
+          curl -fsS -X POST http://localhost:8080/api/menu \
+            -H "Content-Type: application/json" \
+            -d '{"nombre":"Iced Ube Matcha","categoria":"Matcha","descripcion":"Matcha ceremonial con crema de ube.","precio":22.0,"stock":10,"etiqueta":"Limited"}' | jq .
+
+          echo "=== CU-03: Crear orden (ordenes -> menu -> fidelidad) ==="
+          ORDER_ID=$(curl -fsS -X POST http://localhost:8080/api/ordenes \
+            -H "Content-Type: application/json" \
+            -d '{"clienteNombre":"Medalid Chaparro","clienteEmail":"medalid@velvet.test","items":[{"productoId":1,"cantidad":2,"personalizacion":"Leche de avena"}]}' | tee /tmp/order.json | jq -r '.id')
+          cat /tmp/order.json | jq .
+
+          echo "=== CU-04: Actualizar estado de orden ==="
+          curl -fsS -X PATCH "http://localhost:8080/api/ordenes/${ORDER_ID}/estado" \
+            -H "Content-Type: application/json" \
+            -d '{"estado":"LISTO"}' | jq .
+
+          echo "=== CU-05: Consultar puntos y canjear recompensa ==="
+          sleep 2
+          curl -fsS http://localhost:8080/api/fidelidad/medalid@velvet.test | jq '{email, nivel, puntos_disponibles, puedeCanjear}'
+          curl -fsS -X POST http://localhost:8080/api/fidelidad/medalid@velvet.test/canjear \
+            -H "Content-Type: application/json" \
+            -d '{"recompensa":"Matcha Latte de Cortesia"}' | jq .
+
+      - name: Limpiar contenedores
+        if: always()
+        run: docker compose down -v

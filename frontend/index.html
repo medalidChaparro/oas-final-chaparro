@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Velvet Matcha — Cafetería de Especialidad &amp; Matcha Bar</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">🍵</span>
+        <div>
+          <h1 class="brand-title">Velvet Matcha</h1>
+          <p class="brand-sub" id="store-banner">Ceremonial Matcha Bar · AWS Microservices</p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Secciones principales">
+        <button class="tab-btn active" data-tab="menu">Carta &amp; Pedido</button>
+        <button class="tab-btn" data-tab="barista">Panel Barista</button>
+        <button class="tab-btn" data-tab="club">Velvet Club</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: CARTA & PEDIDO (CU-01 + CU-03) -->
+    <section id="tab-menu" class="tab-panel active">
+      <div class="hero-card">
+        <div>
+          <span class="pill-soft">Uji Ceremonial Grade · Cloud Native</span>
+          <h2>Rituales diarios de matcha artesanal y café de especialidad.</h2>
+          <p>Personaliza tu bebida, haz tu pedido en línea y acumula puntos automáticamente en el <strong>Velvet Club</strong> (procesados vía Amazon SQS).</p>
+        </div>
+        <div class="hero-metrics">
+          <div class="metric-pill">
+            <span class="metric-label">Versión Menú</span>
+            <strong id="menu-version-badge">v1.0.0</strong>
+          </div>
+          <div class="metric-pill">
+            <span class="metric-label">Recompensa</span>
+            <strong>50 pts = 1 bebida</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-layout">
+        <div class="catalog-column">
+          <div class="filter-bar">
+            <div class="chips" id="category-chips">
+              <button class="chip active" data-cat="Todos">Todos</button>
+              <button class="chip" data-cat="Matcha">Matcha</button>
+              <button class="chip" data-cat="Café">Café</button>
+              <button class="chip" data-cat="Postres">Postres</button>
+            </div>
+            <button class="btn-ghost" id="btn-refresh-menu">↻ Actualizar carta</button>
+          </div>
+
+          <div id="menu-grid" class="menu-grid">
+            <p class="empty-state">Cargando carta ceremonial...</p>
+          </div>
+        </div>
+
+        <aside class="cart-card">
+          <div class="cart-header">
+            <h3>Tu Pedido</h3>
+            <span id="cart-count" class="badge">0 ítems</span>
+          </div>
+
+          <div id="cart-items" class="cart-items">
+            <p class="empty-state">Selecciona una bebida o postre de la carta.</p>
+          </div>
+
+          <div class="cart-total-row">
+            <span>Total estimado</span>
+            <strong id="cart-total">S/ 0.00</strong>
+          </div>
+
+          <form id="order-form" class="stack-form">
+            <label>
+              <span>Tu nombre</span>
+              <input type="text" id="order-name" placeholder="Ej. Medalid Chaparro" required />
+            </label>
+            <label>
+              <span>Correo (para sumar puntos Velvet Club)</span>
+              <input type="email" id="order-email" placeholder="cliente@correo.com" required />
+            </label>
+            <label>
+              <span>Personalización (leche, hielo, dulzor)</span>
+              <select id="order-custom">
+                <option value="Leche de avena · Hielo normal · 50% dulce">Leche de avena · Hielo normal · 50% dulce</option>
+                <option value="Leche de almendras · Poco hielo · Sin azúcar">Leche de almendras · Poco hielo · Sin azúcar</option>
+                <option value="Leche entera · Caliente · Dulzor estándar">Leche entera · Caliente · Dulzor estándar</option>
+                <option value="Extra shot de matcha ceremonial · Hielo extra">Extra shot de matcha ceremonial · Hielo extra</option>
+              </select>
+            </label>
+            <label>
+              <span>Nota para el barista (opcional)</span>
+              <input type="text" id="order-notes" placeholder="Ej. Recojo en 10 min" />
+            </label>
+            <button type="submit" class="btn-primary" id="btn-submit-order">Confirmar Pedido</button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: PANEL BARISTA (CU-02 + CU-04) -->
+    <section id="tab-barista" class="tab-panel">
+      <div class="barista-grid">
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Cola de Órdenes en Vivo</h3>
+              <p class="muted">Avanza el estado de preparación (`ordenes-service`).</p>
+            </div>
+            <button class="btn-ghost" id="btn-refresh-orders">↻ Actualizar</button>
+          </div>
+          <div id="orders-list" class="orders-list">
+            <p class="empty-state">Sin órdenes todavía.</p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Agregar Producto al Menú</h3>
+              <p class="muted">Crea nuevas bebidas o postres (`menu-service`).</p>
+            </div>
+          </div>
+          <form id="new-product-form" class="stack-form">
+            <label>
+              <span>Nombre del producto</span>
+              <input type="text" id="prod-nombre" placeholder="Ej. Iced Lavender Matcha" required />
+            </label>
+            <div class="row-2">
+              <label>
+                <span>Categoría</span>
+                <select id="prod-categoria">
+                  <option value="Matcha">Matcha</option>
+                  <option value="Café">Café</option>
+                  <option value="Postres">Postres</option>
+                </select>
+              </label>
+              <label>
+                <span>Etiqueta</span>
+                <input type="text" id="prod-etiqueta" value="Limited" />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>
+                <span>Precio (S/)</span>
+                <input type="number" step="0.5" min="1" id="prod-precio" value="20.0" required />
+              </label>
+              <label>
+                <span>Stock inicial</span>
+                <input type="number" min="0" id="prod-stock" value="15" required />
+              </label>
+            </div>
+            <label>
+              <span>Descripción</span>
+              <textarea id="prod-desc" rows="2" placeholder="Matcha ceremonial con notas florales de lavanda..." required></textarea>
+            </label>
+            <button type="submit" class="btn-primary">Agregar a la Carta</button>
+          </form>
+
+          <hr class="divider" />
+          <h4>Reposición Rápida de Stock</h4>
+          <div id="stock-controls" class="stock-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: VELVET CLUB (CU-05) -->
+    <section id="tab-club" class="tab-panel">
+      <div class="club-layout">
+        <div class="panel-card">
+          <h3>Consulta tus Puntos Velvet Club</h3>
+          <p class="muted">Cada pedido envía un evento asíncrono por <strong>Amazon SQS</strong> hacia <code>fidelidad-service</code> y suma 2 puntos por cada S/ 1.00.</p>
+          <form id="club-search-form" class="inline-form">
+            <input type="email" id="club-email-input" placeholder="Ingresa tu correo (ej. cliente@correo.com)" required />
+            <button type="submit" class="btn-primary">Consultar</button>
+          </form>
+
+          <div id="club-profile" class="club-profile hidden">
+            <div class="loyalty-card">
+              <div class="loyalty-top">
+                <div>
+                  <span class="tier-pill" id="club-tier">Seed</span>
+                  <h4 id="club-name">Cliente</h4>
+                  <p id="club-email-display"></p>
+                </div>
+                <div class="points-big">
+                  <span id="club-points">0</span>
+                  <small>pts disponibles</small>
+                </div>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-bar" id="club-progress" style="width: 0%"></div>
+              </div>
+              <div class="loyalty-actions">
+                <span id="club-progress-label">0 / 50 pts para tu bebida gratis</span>
+                <button id="btn-redeem" class="btn-secondary" disabled>Canjear 50 pts</button>
+              </div>
+            </div>
+
+            <div class="club-lists">
+              <div>
+                <h4>Historial de Movimientos</h4>
+                <ul id="club-movements" class="simple-list"></ul>
+              </div>
+              <div>
+                <h4>Cupones Canjeados</h4>
+                <ul id="club-redemptions" class="simple-list"></ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h3>Ranking Velvet Club</h3>
+              <p class="muted">Miembros activos con puntos acreditados.</p>
+            </div>
+            <button class="btn-ghost" id="btn-refresh-members">↻ Actualizar</button>
+          </div>
+          <div id="members-list" class="orders-list">
+            <p class="empty-state">Aún no hay miembros con pedidos registrados.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Velvet Matcha</strong> · S13 AP10 OAS · Medalid Chaparro Condezo
+      </div>
+      <div class="health-strip" id="health-strip">
+        <span class="health-dot" id="h-menu">menu: ...</span>
+        <span class="health-dot" id="h-ordenes">ordenes: ...</span>
+        <span class="health-dot" id="h-fidelidad">fidelidad: ...</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
