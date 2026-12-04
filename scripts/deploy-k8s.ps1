@@ -1,6 +1,5 @@
 param(
-  [string]$ImageTag = "v1.0.0",
-  [string]$TfStateBucket = ""
+  [string]$ImageTag = "v1.0.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,6 +13,7 @@ Push-Location $InfraDir
 $tfOut = terraform output -json | ConvertFrom-Json
 Pop-Location
 
+$learnerLab      = [bool]$tfOut.learner_lab_mode.value
 $clusterName     = $tfOut.eks_cluster_name.value
 $sqsUrl          = $tfOut.sqs_queue_url.value
 $ecrMenu         = $tfOut.ecr_repository_urls.value."menu-service"
@@ -26,17 +26,29 @@ $frontendBucket  = $tfOut.frontend_s3_bucket.value
 $cfDistId        = $tfOut.cloudfront_distribution_id.value
 $cfDomain        = $tfOut.cloudfront_domain_name.value
 
-Write-Host "2) Configurando kubectl para EKS ($clusterName)..." -ForegroundColor Cyan
+Write-Host "2) Subiendo frontend estatico al bucket S3 privado ($frontendBucket)..." -ForegroundColor Cyan
+aws s3 cp (Join-Path $FrontDir "index.html") "s3://$frontendBucket/index.html" --content-type "text/html; charset=utf-8"
+aws s3 cp (Join-Path $FrontDir "styles.css") "s3://$frontendBucket/styles.css" --content-type "text/css; charset=utf-8"
+aws s3 cp (Join-Path $FrontDir "app.js")     "s3://$frontendBucket/app.js"     --content-type "application/javascript; charset=utf-8"
+
+Write-Host "3) Configurando kubectl para EKS ($clusterName)..." -ForegroundColor Cyan
 aws eks update-kubeconfig --region us-east-1 --name $clusterName
 
-Write-Host "3) Aplicando manifiestos Kubernetes con valores reales de Terraform..." -ForegroundColor Cyan
+$irsaEsoAnn       = if ($irsaEso)       { "  annotations:`n    eks.amazonaws.com/role-arn: `"$irsaEso`"" } else { "" }
+$irsaOrdenesAnn   = if ($irsaOrdenes)   { "  annotations:`n    eks.amazonaws.com/role-arn: `"$irsaOrdenes`"" } else { "" }
+$irsaFidelidadAnn = if ($irsaFidelidad) { "  annotations:`n    eks.amazonaws.com/role-arn: `"$irsaFidelidad`"" } else { "" }
+$esoAuthBlock     = if ($irsaEso)       { "      auth:`n        jwt:`n          serviceAccountRef:`n            name: external-secrets-sa" } else { "" }
+
+Write-Host "4) Aplicando manifiestos Kubernetes en namespace velvet-matcha..." -ForegroundColor Cyan
 $yamlFiles = Get-ChildItem -Path $K8sDir -Filter "*.yaml" | Sort-Object Name
 foreach ($file in $yamlFiles) {
   $content = Get-Content -Path $file.FullName -Raw
-  $content = $content.Replace('${IRSA_EXTERNAL_SECRETS_ROLE_ARN}', $irsaEso)
-  $content = $content.Replace('${IRSA_ORDENES_SQS_ROLE_ARN}', $irsaOrdenes)
-  $content = $content.Replace('${IRSA_FIDELIDAD_SQS_ROLE_ARN}', $irsaFidelidad)
+  $content = $content.Replace('${IRSA_ESO_ANNOTATION}', $irsaEsoAnn)
+  $content = $content.Replace('${IRSA_ORDENES_ANNOTATION}', $irsaOrdenesAnn)
+  $content = $content.Replace('${IRSA_FIDELIDAD_ANNOTATION}', $irsaFidelidadAnn)
+  $content = $content.Replace('${ESO_AUTH_BLOCK}', $esoAuthBlock)
   $content = $content.Replace('${SQS_QUEUE_URL}', $sqsUrl)
+  $content = $content.Replace('${FRONTEND_S3_BUCKET}', $frontendBucket)
   $content = $content.Replace('${ECR_MENU_REPO}', $ecrMenu)
   $content = $content.Replace('${ECR_ORDENES_REPO}', $ecrOrdenes)
   $content = $content.Replace('${ECR_FIDELIDAD_REPO}', $ecrFidelidad)
@@ -44,12 +56,23 @@ foreach ($file in $yamlFiles) {
   $content | kubectl apply -f -
 }
 
-Write-Host "4) Esperando a que los Deployments esten Ready..." -ForegroundColor Cyan
+Write-Host "5) Esperando sincronizacion de ExternalSecret desde AWS Secrets Manager..." -ForegroundColor Cyan
+for ($i = 0; $i -lt 24; $i++) {
+  $synced = (kubectl get externalsecret rds-credentials-sync -n velvet-matcha -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>$null)
+  if ($synced -eq "True") {
+    Write-Host "ExternalSecret sincronizado correctamente!" -ForegroundColor Green
+    break
+  }
+  Start-Sleep -Seconds 5
+}
+
+Write-Host "6) Esperando a que los Deployments esten Ready..." -ForegroundColor Cyan
 kubectl rollout status deployment/menu-service -n velvet-matcha --timeout=240s
 kubectl rollout status deployment/ordenes-service -n velvet-matcha --timeout=240s
 kubectl rollout status deployment/fidelidad-service -n velvet-matcha --timeout=240s
+kubectl rollout status deployment/frontend -n velvet-matcha --timeout=180s
 
-Write-Host "5) Esperando DNS del Application Load Balancer creado por el Ingress..." -ForegroundColor Cyan
+Write-Host "7) Esperando DNS del Application Load Balancer creado por el Ingress..." -ForegroundColor Cyan
 $albDns = ""
 for ($i = 0; $i -lt 30; $i++) {
   $albDns = (kubectl get ingress velvet-matcha-ingress -n velvet-matcha -o jsonpath='{.status.loadBalancer.ingress[0].hostname}' 2>$null)
@@ -68,16 +91,14 @@ if ($albArn -match "loadbalancer/(.+)$") {
 }
 Write-Host "ALB ARN Suffix: $albArnSuffix" -ForegroundColor Green
 
-Write-Host "6) Conectando CloudFront /api/* al ALB y creando alarma 5XX con Terraform..." -ForegroundColor Cyan
+Write-Host "8) Actualizando Terraform (alarma ALB 5XX y CloudFront si aplica)..." -ForegroundColor Cyan
 Push-Location $InfraDir
 terraform apply -auto-approve -var="alb_dns_name=$albDns" -var="alb_arn_suffix=$albArnSuffix"
 Pop-Location
 
-Write-Host "7) Subiendo frontend estatico a S3 privado e invalidando CloudFront..." -ForegroundColor Cyan
-aws s3 cp (Join-Path $FrontDir "index.html") "s3://$frontendBucket/index.html" --content-type "text/html; charset=utf-8"
-aws s3 cp (Join-Path $FrontDir "styles.css") "s3://$frontendBucket/styles.css" --content-type "text/css; charset=utf-8"
-aws s3 cp (Join-Path $FrontDir "app.js")     "s3://$frontendBucket/app.js"     --content-type "application/javascript; charset=utf-8"
-aws cloudfront create-invalidation --distribution-id $cfDistId --paths "/*" | Out-Null
-
-Write-Host "`nDespliegue completo!" -ForegroundColor Green
-Write-Host "Abre tu aplicacion en: $cfDomain" -ForegroundColor Yellow
+if (-not $learnerLab -and $cfDistId) {
+  aws cloudfront create-invalidation --distribution-id $cfDistId --paths "/*" | Out-Null
+  Write-Host "`nDespliegue completo! Abre: $cfDomain" -ForegroundColor Yellow
+} else {
+  Write-Host "`nDespliegue completo (Learner Lab Mode)! Abre: http://$albDns" -ForegroundColor Yellow
+}

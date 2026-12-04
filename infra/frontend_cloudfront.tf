@@ -11,7 +11,9 @@ resource "aws_s3_bucket_public_access_block" "frontend" {
   restrict_public_buckets = true
 }
 
+# CloudFront + OAC (habilitado en cuenta AWS propia; en Learner Lab voclabs bloquea cloudfront:*)
 resource "aws_cloudfront_origin_access_control" "frontend" {
+  count                             = var.learner_lab_mode ? 0 : 1
   name                              = "${var.project_name}-s3-oac"
   description                       = "OAC para acceder al bucket S3 privado del frontend Velvet Matcha"
   origin_access_control_origin_type = "s3"
@@ -20,18 +22,22 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
 }
 
 data "aws_cloudfront_cache_policy" "caching_optimized" {
-  name = "Managed-CachingOptimized"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "Managed-CachingOptimized"
 }
 
 data "aws_cloudfront_cache_policy" "caching_disabled" {
-  name = "Managed-CachingDisabled"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "Managed-CachingDisabled"
 }
 
 data "aws_cloudfront_origin_request_policy" "all_viewer" {
-  name = "Managed-AllViewer"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "Managed-AllViewer"
 }
 
 resource "aws_cloudfront_distribution" "main" {
+  count               = var.learner_lab_mode ? 0 : 1
   enabled             = true
   is_ipv6_enabled     = true
   comment             = "Velvet Matcha - Frontend S3 (OAC) y API /api/* hacia ALB de EKS"
@@ -41,10 +47,9 @@ resource "aws_cloudfront_distribution" "main" {
   origin {
     domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
     origin_id                = "s3-frontend"
-    origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
+    origin_access_control_id = aws_cloudfront_origin_access_control.frontend[0].id
   }
 
-  # Origen dinámico para el ALB de Kubernetes (se activa al pasar -var="alb_dns_name=...")
   dynamic "origin" {
     for_each = var.alb_dns_name != "" ? [1] : []
     content {
@@ -66,7 +71,7 @@ resource "aws_cloudfront_distribution" "main" {
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     cached_methods         = ["GET", "HEAD"]
     compress               = true
-    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized[0].id
   }
 
   dynamic "ordered_cache_behavior" {
@@ -78,8 +83,8 @@ resource "aws_cloudfront_distribution" "main" {
       allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
       cached_methods           = ["GET", "HEAD"]
       compress                 = true
-      cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled.id
-      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+      cache_policy_id          = data.aws_cloudfront_cache_policy.caching_disabled[0].id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer[0].id
     }
   }
 
@@ -95,6 +100,7 @@ resource "aws_cloudfront_distribution" "main" {
 }
 
 resource "aws_s3_bucket_policy" "frontend" {
+  count  = var.learner_lab_mode ? 0 : 1
   bucket = aws_s3_bucket.frontend.id
 
   policy = jsonencode({
@@ -107,7 +113,7 @@ resource "aws_s3_bucket_policy" "frontend" {
       Resource  = "${aws_s3_bucket.frontend.arn}/*"
       Condition = {
         StringEquals = {
-          "AWS:SourceArn" = aws_cloudfront_distribution.main.arn
+          "AWS:SourceArn" = aws_cloudfront_distribution.main[0].arn
         }
       }
     }]

@@ -32,12 +32,12 @@
           <mxGeometry x="25" y="760" width="165" height="75" as="geometry" />
         </mxCell>
 
-        <!-- CLOUDFRONT & S3 FRONTEND (TOP OF AWS CLOUD) -->
-        <mxCell id="cloudfront" value="Amazon CloudFront&#xa;HTTPS (*.cloudfront.net)&#xa;OAC + /api/* → ALB" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=1;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.cloudfront;" vertex="1" parent="aws-cloud">
+        <!-- CLOUDFRONT / ENTRY & S3 FRONTEND (TOP OF AWS CLOUD) -->
+        <mxCell id="cloudfront" value="Entrada Web (ALB / CloudFront*)&#xa;*En cuenta propia: CloudFront+OAC&#xa;En Learner Lab: ALB Ingress directo" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.cloudfront;" vertex="1" parent="aws-cloud">
           <mxGeometry x="70" y="95" width="64" height="64" as="geometry" />
         </mxCell>
 
-        <mxCell id="s3-frontend" value="Amazon S3 (Privado)&#xa;Frontend Estático&#xa;Velvet Matcha (OAC)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=1;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.s3;" vertex="1" parent="aws-cloud">
+        <mxCell id="s3-frontend" value="Amazon S3 (Privado)&#xa;Frontend Estático&#xa;Velvet Matcha (Sync a Nginx/OAC)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#7AA116;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.s3;" vertex="1" parent="aws-cloud">
           <mxGeometry x="260" y="55" width="60" height="60" as="geometry" />
         </mxCell>
 
@@ -99,7 +99,7 @@
         </mxCell>
 
         <!-- RDS PRIVATE -->
-        <mxCell id="rds-box" value="Amazon RDS PostgreSQL 16 (db.t4g.micro · 20 GB gp3 · Single-AZ · Publicly accessible: No)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;fontStyle=1;fontSize=11;fontColor=#1E3A8A;container=1;collapsible=0;" vertex="1" parent="priv-subnets">
+        <mxCell id="rds-box" value="Amazon RDS PostgreSQL 16 (db.t3.micro · 20 GB gp3 · Single-AZ · Publicly accessible: No)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=12;fontStyle=1;fontSize=11;fontColor=#1E3A8A;container=1;collapsible=0;" vertex="1" parent="priv-subnets">
           <mxGeometry x="20" y="300" width="755" height="128" as="geometry" />
         </mxCell>
 

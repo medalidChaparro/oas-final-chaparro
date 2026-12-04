@@ -100,45 +100,41 @@ resource "aws_budgets_budget" "ap10_limit" {
 }
 
 # ============================
-# CI/CD: GITHUB ACTIONS OIDC
+# CI/CD: GITHUB ACTIONS OIDC (solo en cuenta AWS propia)
 # ============================
 resource "aws_iam_openid_connect_provider" "github" {
-  count           = var.create_github_oidc_provider ? 1 : 0
+  count           = !var.learner_lab_mode && var.create_github_oidc_provider ? 1 : 0
   url             = "https://token.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1", "1c58a3a8518e8759bf075b76b750d4f2df264fcd"]
 }
 
 locals {
-  github_oidc_arn = var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
+  github_oidc_arn = !var.learner_lab_mode && var.create_github_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
 }
 
 resource "aws_iam_role" "github_actions" {
-  name = "${var.project_name}-github-actions-role"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-github-actions-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Principal = {
-        Federated = local.github_oidc_arn
-      }
-      Action = "sts:AssumeRoleWithWebIdentity"
+      Effect    = "Allow"
+      Principal = { Federated = local.github_oidc_arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
-        StringEquals = {
-          "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-        }
-        StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:*"
-        }
+        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
+        StringLike   = { "token.actions.githubusercontent.com:sub" = "repo:${var.github_repo}:*" }
       }
     }]
   })
 }
 
 resource "aws_iam_role_policy" "github_actions" {
-  name = "${var.project_name}-github-actions-policy"
-  role = aws_iam_role.github_actions.id
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-github-actions-policy"
+  role  = aws_iam_role.github_actions[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -170,16 +166,17 @@ resource "aws_iam_role_policy" "github_actions" {
   })
 }
 
-# Acceso nativo EKS Access Entry para que GitHub Actions ejecute kubectl sin editar aws-auth manualmente
 resource "aws_eks_access_entry" "github_actions" {
+  count         = var.learner_lab_mode ? 0 : 1
   cluster_name  = aws_eks_cluster.main.name
-  principal_arn = aws_iam_role.github_actions.arn
+  principal_arn = aws_iam_role.github_actions[0].arn
   type          = "STANDARD"
 }
 
 resource "aws_eks_access_policy_association" "github_actions" {
+  count         = var.learner_lab_mode ? 0 : 1
   cluster_name  = aws_eks_cluster.main.name
-  principal_arn = aws_iam_role.github_actions.arn
+  principal_arn = aws_iam_role.github_actions[0].arn
   policy_arn    = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
 
   access_scope {

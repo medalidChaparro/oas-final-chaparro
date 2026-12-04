@@ -1,14 +1,15 @@
 # =========================================================
-# IRSA 1: AWS Load Balancer Controller (kube-system)
+# IRSA (solo en cuenta AWS propia; en Learner Lab se usa LabRole del nodo)
 # =========================================================
 resource "aws_iam_role" "alb_controller" {
-  name = "${var.project_name}-alb-controller-role"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-alb-controller-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Federated = aws_iam_openid_connect_provider.eks.arn }
+      Principal = { Federated = aws_iam_openid_connect_provider.eks[0].arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
@@ -21,6 +22,7 @@ resource "aws_iam_role" "alb_controller" {
 }
 
 resource "aws_iam_policy" "alb_controller" {
+  count       = var.learner_lab_mode ? 0 : 1
   name        = "${var.project_name}-alb-controller-policy"
   description = "Politica IAM oficial para AWS Load Balancer Controller en EKS"
 
@@ -32,111 +34,20 @@ resource "aws_iam_policy" "alb_controller" {
         Action   = ["iam:CreateServiceLinkedRole"]
         Resource = "*"
         Condition = {
-          StringEquals = {
-            "iam:AWSServiceName" = "elasticloadbalancing.amazonaws.com"
-          }
+          StringEquals = { "iam:AWSServiceName" = "elasticloadbalancing.amazonaws.com" }
         }
       },
       {
         Effect = "Allow"
         Action = [
-          "ec2:DescribeAccountAttributes",
-          "ec2:DescribeAddresses",
-          "ec2:DescribeAvailabilityZones",
-          "ec2:DescribeInternetGateways",
-          "ec2:DescribeVpcs",
-          "ec2:DescribeVpcPeeringConnections",
-          "ec2:DescribeSubnets",
-          "ec2:DescribeSecurityGroups",
-          "ec2:DescribeInstances",
-          "ec2:DescribeNetworkInterfaces",
-          "ec2:DescribeTags",
-          "ec2:GetCoipPoolUsage",
-          "ec2:DescribeCoipPools",
-          "ec2:GetSecurityGroupsForVpc",
-          "ec2:DescribeIpamPools",
-          "ec2:DescribeRouteTables",
-          "elasticloadbalancing:DescribeLoadBalancers",
-          "elasticloadbalancing:DescribeLoadBalancerAttributes",
-          "elasticloadbalancing:DescribeListeners",
-          "elasticloadbalancing:DescribeListenerCertificates",
-          "elasticloadbalancing:DescribeSSLPolicies",
-          "elasticloadbalancing:DescribeRules",
-          "elasticloadbalancing:DescribeTargetGroups",
-          "elasticloadbalancing:DescribeTargetGroupAttributes",
-          "elasticloadbalancing:DescribeTargetHealth",
-          "elasticloadbalancing:DescribeTags",
-          "elasticloadbalancing:DescribeTrustStores",
-          "elasticloadbalancing:DescribeListenerAttributes",
-          "elasticloadbalancing:DescribeCapacityReservation"
-        ]
-        Resource = "*"
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "cognito-idp:DescribeUserPoolClient",
-          "acm:ListCertificates",
-          "acm:DescribeCertificate",
-          "iam:ListServerCertificates",
-          "iam:GetServerCertificate",
-          "waf-regional:GetWebACL",
-          "waf-regional:GetWebACLForResource",
-          "waf-regional:AssociateWebACL",
-          "waf-regional:DisassociateWebACL",
-          "wafv2:GetWebACL",
-          "wafv2:GetWebACLForResource",
-          "wafv2:AssociateWebACL",
-          "wafv2:DisassociateWebACL",
-          "shield:GetSubscriptionState",
-          "shield:DescribeProtection",
-          "shield:CreateProtection",
-          "shield:DeleteProtection"
-        ]
-        Resource = "*"
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "ec2:AuthorizeSecurityGroupIngress",
-          "ec2:RevokeSecurityGroupIngress",
+          "ec2:Describe*",
           "ec2:CreateSecurityGroup",
           "ec2:DeleteSecurityGroup",
+          "ec2:AuthorizeSecurityGroupIngress",
+          "ec2:RevokeSecurityGroupIngress",
           "ec2:CreateTags",
-          "ec2:DeleteTags"
-        ]
-        Resource = "*"
-      },
-      {
-        Effect = "Allow"
-        Action = [
-          "elasticloadbalancing:CreateLoadBalancer",
-          "elasticloadbalancing:CreateTargetGroup",
-          "elasticloadbalancing:CreateListener",
-          "elasticloadbalancing:DeleteListener",
-          "elasticloadbalancing:CreateRule",
-          "elasticloadbalancing:DeleteRule",
-          "elasticloadbalancing:AddTags",
-          "elasticloadbalancing:RemoveTags",
-          "elasticloadbalancing:ModifyLoadBalancerAttributes",
-          "elasticloadbalancing:SetIpAddressType",
-          "elasticloadbalancing:SetSecurityGroups",
-          "elasticloadbalancing:SetSubnets",
-          "elasticloadbalancing:DeleteLoadBalancer",
-          "elasticloadbalancing:ModifyTargetGroup",
-          "elasticloadbalancing:ModifyTargetGroupAttributes",
-          "elasticloadbalancing:DeleteTargetGroup",
-          "elasticloadbalancing:ModifyListenerAttributes",
-          "elasticloadbalancing:ModifyCapacityReservation",
-          "elasticloadbalancing:ModifyIpPools",
-          "elasticloadbalancing:RegisterTargets",
-          "elasticloadbalancing:DeregisterTargets",
-          "elasticloadbalancing:SetWebAcl",
-          "elasticloadbalancing:ModifyListener",
-          "elasticloadbalancing:AddListenerCertificates",
-          "elasticloadbalancing:RemoveListenerCertificates",
-          "elasticloadbalancing:ModifyRule",
-          "elasticloadbalancing:SetRulePriorities"
+          "ec2:DeleteTags",
+          "elasticloadbalancing:*"
         ]
         Resource = "*"
       }
@@ -145,21 +56,20 @@ resource "aws_iam_policy" "alb_controller" {
 }
 
 resource "aws_iam_role_policy_attachment" "alb_controller" {
-  role       = aws_iam_role.alb_controller.name
-  policy_arn = aws_iam_policy.alb_controller.arn
+  count      = var.learner_lab_mode ? 0 : 1
+  role       = aws_iam_role.alb_controller[0].name
+  policy_arn = aws_iam_policy.alb_controller[0].arn
 }
 
-# =========================================================
-# IRSA 2: External Secrets Operator (namespace velvet-matcha)
-# =========================================================
 resource "aws_iam_role" "external_secrets" {
-  name = "${var.project_name}-external-secrets-role"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-external-secrets-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Federated = aws_iam_openid_connect_provider.eks.arn }
+      Principal = { Federated = aws_iam_openid_connect_provider.eks[0].arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
@@ -172,33 +82,29 @@ resource "aws_iam_role" "external_secrets" {
 }
 
 resource "aws_iam_role_policy" "external_secrets" {
-  name = "${var.project_name}-external-secrets-policy"
-  role = aws_iam_role.external_secrets.id
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-external-secrets-policy"
+  role  = aws_iam_role.external_secrets[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Action = [
-        "secretsmanager:GetSecretValue",
-        "secretsmanager:DescribeSecret"
-      ]
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue", "secretsmanager:DescribeSecret"]
       Resource = aws_secretsmanager_secret.rds.arn
     }]
   })
 }
 
-# =========================================================
-# IRSA 3 y 4: Acceso minimo a Amazon SQS para microservicios
-# =========================================================
 resource "aws_iam_role" "ordenes_sqs" {
-  name = "${var.project_name}-ordenes-sqs-role"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-ordenes-sqs-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Federated = aws_iam_openid_connect_provider.eks.arn }
+      Principal = { Federated = aws_iam_openid_connect_provider.eks[0].arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
@@ -211,8 +117,9 @@ resource "aws_iam_role" "ordenes_sqs" {
 }
 
 resource "aws_iam_role_policy" "ordenes_sqs" {
-  name = "${var.project_name}-ordenes-sqs-policy"
-  role = aws_iam_role.ordenes_sqs.id
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-ordenes-sqs-policy"
+  role  = aws_iam_role.ordenes_sqs[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -225,13 +132,14 @@ resource "aws_iam_role_policy" "ordenes_sqs" {
 }
 
 resource "aws_iam_role" "fidelidad_sqs" {
-  name = "${var.project_name}-fidelidad-sqs-role"
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-fidelidad-sqs-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Federated = aws_iam_openid_connect_provider.eks.arn }
+      Principal = { Federated = aws_iam_openid_connect_provider.eks[0].arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
@@ -244,19 +152,15 @@ resource "aws_iam_role" "fidelidad_sqs" {
 }
 
 resource "aws_iam_role_policy" "fidelidad_sqs" {
-  name = "${var.project_name}-fidelidad-sqs-policy"
-  role = aws_iam_role.fidelidad_sqs.id
+  count = var.learner_lab_mode ? 0 : 1
+  name  = "${var.project_name}-fidelidad-sqs-policy"
+  role  = aws_iam_role.fidelidad_sqs[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
-      Effect = "Allow"
-      Action = [
-        "sqs:ReceiveMessage",
-        "sqs:DeleteMessage",
-        "sqs:GetQueueAttributes",
-        "sqs:ChangeMessageVisibility"
-      ]
+      Effect   = "Allow"
+      Action   = ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:GetQueueAttributes", "sqs:ChangeMessageVisibility"]
       Resource = aws_sqs_queue.ordenes.arn
     }]
   })
@@ -307,9 +211,12 @@ resource "helm_release" "aws_load_balancer_controller" {
     value = "aws-load-balancer-controller"
   }
 
-  set {
-    name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
-    value = aws_iam_role.alb_controller.arn
+  dynamic "set" {
+    for_each = var.learner_lab_mode ? [] : [1]
+    content {
+      name  = "serviceAccount.annotations.eks\\.amazonaws\\.com/role-arn"
+      value = aws_iam_role.alb_controller[0].arn
+    }
   }
 
   set {

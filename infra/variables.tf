@@ -28,10 +28,22 @@ variable "github_repo" {
   default     = "medalidChaparro/oas-final-chaparro"
 }
 
+variable "learner_lab_mode" {
+  description = "Activa compatibilidad con AWS Academy Learner Lab (usa LabRole y omite IAM/OIDC/CloudFront bloqueados por voclabs)"
+  type        = bool
+  default     = true
+}
+
 variable "node_instance_type" {
   description = "Tipo de instancia EC2 para los nodos EKS (capa gratuita)"
   type        = string
   default     = "t3.small"
+}
+
+variable "rds_instance_class" {
+  description = "Clase de instancia RDS PostgreSQL (db.t3.micro o db.t4g.micro)"
+  type        = string
+  default     = "db.t3.micro"
 }
 
 variable "eks_version" {
@@ -41,13 +53,13 @@ variable "eks_version" {
 }
 
 variable "create_github_oidc_provider" {
-  description = "Poner en false si la cuenta AWS ya tiene el proveedor OIDC de GitHub (ej. creado en AP7)"
+  description = "Poner en false si la cuenta AWS ya tiene el proveedor OIDC de GitHub (solo cuando learner_lab_mode=false)"
   type        = bool
   default     = true
 }
 
 variable "alb_dns_name" {
-  description = "DNS del ALB creado por Kubernetes Ingress para conectar CloudFront /api/*"
+  description = "DNS del ALB creado por Kubernetes Ingress para conectar CloudFront /api/* (cuando learner_lab_mode=false)"
   type        = string
   default     = ""
 }

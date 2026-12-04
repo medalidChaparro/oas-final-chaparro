@@ -1,4 +1,4 @@
-name: Fase 5 - CI/CD Automatico menu-service (OIDC -> ECR -> EKS)
+name: Fase 5 - CI/CD Automatico menu-service (ECR -> EKS)
 
 on:
   push:
@@ -24,10 +24,20 @@ jobs:
       - name: Checkout repositorio
         uses: actions/checkout@v4
 
-      - name: Autenticar con AWS via OIDC (sin llaves estaticas)
+      - name: Autenticar con AWS (OIDC en cuenta propia)
+        if: ${{ vars.AWS_GITHUB_ROLE_ARN != '' }}
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_GITHUB_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Autenticar con AWS (Sesion temporal Learner Lab en GitHub Secrets)
+        if: ${{ vars.AWS_GITHUB_ROLE_ARN == '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Login en Amazon ECR
