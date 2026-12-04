@@ -1,17 +1,65 @@
+locals {
+  frontend_bucket_name = "${var.project_name}-frontend-chaparro-${data.aws_caller_identity.current.account_id}"
+}
+
+# En Learner Lab el SCP bloquea s3:GetBucketObjectLockConfiguration en aws_s3_bucket;
+# aws_cloudformation_stack crea el bucket S3 privado 100% desde Terraform sin esa llamada.
+resource "aws_cloudformation_stack" "frontend_bucket" {
+  count = var.learner_lab_mode ? 1 : 0
+  name  = "${var.project_name}-frontend-s3-stack"
+
+  template_body = jsonencode({
+    AWSTemplateFormatVersion = "2010-09-09"
+    Resources = {
+      FrontendBucket = {
+        Type = "AWS::S3::Bucket"
+        Properties = {
+          BucketName = local.frontend_bucket_name
+          BucketEncryption = {
+            ServerSideEncryptionConfiguration = [{
+              ServerSideEncryptionByDefault = {
+                SSEAlgorithm = "AES256"
+              }
+            }]
+          }
+          PublicAccessBlockConfiguration = {
+            BlockPublicAcls       = true
+            BlockPublicPolicy     = true
+            IgnorePublicAcls      = true
+            RestrictPublicBuckets = true
+          }
+          Tags = [
+            { Key = "Proyecto", Value = "AP10" },
+            { Key = "Alumno", Value = var.student_tag },
+            { Key = "Negocio", Value = "Velvet-Matcha" }
+          ]
+        }
+      }
+    }
+    Outputs = {
+      BucketName = {
+        Value = { Ref = "FrontendBucket" }
+      }
+    }
+  })
+}
+
+# En cuenta AWS propia (learner_lab_mode = false): S3 nativo + CloudFront OAC
 resource "aws_s3_bucket" "frontend" {
-  bucket        = "${var.project_name}-frontend-chaparro-${data.aws_caller_identity.current.account_id}"
+  count         = var.learner_lab_mode ? 0 : 1
+  bucket        = local.frontend_bucket_name
   force_destroy = true
 }
 
 resource "aws_s3_bucket_public_access_block" "frontend" {
-  bucket                  = aws_s3_bucket.frontend.id
+  count                   = var.learner_lab_mode ? 0 : 1
+  bucket                  = aws_s3_bucket.frontend[0].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
 
-# CloudFront + OAC (habilitado en cuenta AWS propia; en Learner Lab voclabs bloquea cloudfront:*)
 resource "aws_cloudfront_origin_access_control" "frontend" {
   count                             = var.learner_lab_mode ? 0 : 1
   name                              = "${var.project_name}-s3-oac"
@@ -45,7 +93,7 @@ resource "aws_cloudfront_distribution" "main" {
   price_class         = "PriceClass_100"
 
   origin {
-    domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
+    domain_name              = aws_s3_bucket.frontend[0].bucket_regional_domain_name
     origin_id                = "s3-frontend"
     origin_access_control_id = aws_cloudfront_origin_access_control.frontend[0].id
   }
@@ -101,7 +149,7 @@ resource "aws_cloudfront_distribution" "main" {
 
 resource "aws_s3_bucket_policy" "frontend" {
   count  = var.learner_lab_mode ? 0 : 1
-  bucket = aws_s3_bucket.frontend.id
+  bucket = aws_s3_bucket.frontend[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -110,7 +158,7 @@ resource "aws_s3_bucket_policy" "frontend" {
       Effect    = "Allow"
       Principal = { Service = "cloudfront.amazonaws.com" }
       Action    = "s3:GetObject"
-      Resource  = "${aws_s3_bucket.frontend.arn}/*"
+      Resource  = "${aws_s3_bucket.frontend[0].arn}/*"
       Condition = {
         StringEquals = {
           "AWS:SourceArn" = aws_cloudfront_distribution.main[0].arn

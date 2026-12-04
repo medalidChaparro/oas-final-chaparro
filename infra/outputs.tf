@@ -27,7 +27,7 @@ output "sqs_queue_url" {
 }
 
 output "frontend_s3_bucket" {
-  value = aws_s3_bucket.frontend.bucket
+  value = var.learner_lab_mode ? aws_cloudformation_stack.frontend_bucket[0].outputs["BucketName"] : aws_s3_bucket.frontend[0].bucket
 }
 
 output "cloudfront_domain_name" {
