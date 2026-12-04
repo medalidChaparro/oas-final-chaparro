@@ -8,7 +8,7 @@ app.use(express.json());
 
 const PORT = Number(process.env.PORT || 3001);
 const APP_VERSION = process.env.APP_VERSION || 'v1.0.0';
-const STORE_BANNER = process.env.STORE_BANNER || 'Velvet Matcha · Ceremonial Matcha Bar';
+const STORE_BANNER = `${process.env.STORE_BANNER || 'Velvet Matcha · Ceremonial Matcha Bar'} · CI/CD ${APP_VERSION}`;
 
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',

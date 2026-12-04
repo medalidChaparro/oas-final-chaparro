@@ -58,8 +58,9 @@ foreach ($file in $yamlFiles) {
 
 Write-Host "5) Esperando sincronizacion de ExternalSecret desde AWS Secrets Manager..." -ForegroundColor Cyan
 for ($i = 0; $i -lt 24; $i++) {
-  $synced = (kubectl get externalsecret rds-credentials-sync -n velvet-matcha -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>$null)
-  if ($synced -eq "True") {
+  $esObj = (kubectl get externalsecret rds-credentials-sync -n velvet-matcha -o json 2>$null | ConvertFrom-Json)
+  $readyCond = $esObj.status.conditions | Where-Object { $_.type -eq "Ready" } | Select-Object -First 1
+  if ($readyCond -and $readyCond.status -eq "True") {
     Write-Host "ExternalSecret sincronizado correctamente!" -ForegroundColor Green
     break
   }
