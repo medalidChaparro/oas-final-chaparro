@@ -176,7 +176,7 @@ resource "helm_release" "metrics_server" {
   namespace  = "kube-system"
   timeout    = 300
 
-  depends_on = [aws_eks_node_group.main, aws_eks_addon.coredns]
+  depends_on = [aws_eks_node_group.main, aws_eks_addon.coredns, helm_release.aws_load_balancer_controller]
 }
 
 resource "helm_release" "aws_load_balancer_controller" {
@@ -244,5 +244,5 @@ resource "helm_release" "external_secrets" {
     value = "true"
   }
 
-  depends_on = [aws_eks_node_group.main, aws_eks_addon.coredns]
+  depends_on = [aws_eks_node_group.main, aws_eks_addon.coredns, helm_release.aws_load_balancer_controller]
 }

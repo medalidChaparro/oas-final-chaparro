@@ -10,7 +10,7 @@ resource "aws_db_subnet_group" "rds" {
 # Security Group de RDS: SOLO acepta conexiones PostgreSQL (5432) desde los nodos de EKS
 resource "aws_security_group" "rds" {
   name        = "${var.project_name}-rds-sg"
-  description = "Permite PostgreSQL 5432 unicamente desde el clúster EKS"
+  description = "Permite PostgreSQL 5432 unicamente desde el cluster EKS"
   vpc_id      = aws_vpc.main.id
 
   ingress {
